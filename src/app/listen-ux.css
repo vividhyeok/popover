@@ -19,7 +19,7 @@
 }
 
 .simple-workspace.listen .simple-focus-card {
-  min-height: 315px;
+  min-height: 230px;
   margin-top: 15px;
   padding: 14px 0 16px;
   display: flex;
@@ -27,7 +27,12 @@
   box-sizing: border-box;
 }
 
+.simple-workspace.listen .simple-focus-meta {
+  order: 0;
+}
+
 .simple-workspace.listen .simple-focus-english {
+  order: 1;
   max-width: 720px;
   font-size: clamp(26px, 2.15vw, 35px);
   line-height: 1.26;
@@ -36,21 +41,30 @@
 }
 
 .simple-workspace.listen .simple-focus-korean {
+  order: 2;
   max-width: 720px;
-  margin-top: 10px;
-  color: #d1d1d6;
-  font-size: clamp(15px, 1.05vw, 17px);
-  line-height: 1.6;
+  margin: 7px 0 0;
+  color: #e4e4e9;
+  font-size: clamp(23px, 1.85vw, 30px);
+  font-weight: 500;
+  line-height: 1.45;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .simple-workspace.listen .simple-focus-note {
+  order: 4;
   max-width: 720px;
   max-height: 76px;
   overflow-y: auto;
   scrollbar-gutter: stable;
   font-size: 12.5px;
   line-height: 1.58;
+}
+
+.simple-workspace.listen .simple-reveal-row {
+  order: 3;
+  margin-top: 12px;
 }
 
 .simple-workspace.listen .simple-reveal-row button {
@@ -71,30 +85,43 @@
 }
 
 .simple-workspace.listen .simple-lyric-main {
-  grid-template-columns: 26px minmax(0, 1fr) auto;
+  grid-template-columns: 26px minmax(0, 1fr);
   gap: 8px;
   padding: 10px 8px 10px 7px;
 }
 
 .simple-workspace.listen .simple-line-copy b {
-  font-size: 14.5px;
+  font-size: 15.5px;
   line-height: 1.48;
 }
 
 .simple-workspace.listen .simple-line-copy small {
-  margin-top: 4px;
-  color: #9a9aa2;
-  font-size: 12px;
+  margin-top: 3px;
+  color: #c4c4cb;
+  font-size: 15px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.simple-workspace.listen .simple-lyric-row.active .simple-line-copy small {
+  color: #eeeef2;
+}
+
+/* Keep row actions from covering either language. */
+.simple-workspace.listen .simple-lyric-actions {
+  flex: 0 0 56px;
+  width: 56px;
+  transform: none;
 }
 
 .listen-nav-strip {
+  order: 5;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   margin-top: auto;
-  padding-top: 12px;
+  padding-top: 14px;
   border-top: 1px solid var(--media-line);
 }
 
