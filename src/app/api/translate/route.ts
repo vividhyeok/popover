@@ -14,6 +14,7 @@ type TranslateRequest = {
   existingNotes?: Array<string | null>;
   apiKey?: string;
   model?: string;
+  translationOnly?: boolean;
 };
 
 type TranslationOutput = {
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
   const body = (await request.json()) as TranslateRequest;
   const { title, artist, lyrics, existingTranslations = [], existingNotes = [] } = body;
   const apiKey = resolveOpenAIApiKey(body.apiKey);
+  const translationOnly = body.translationOnly === true;
 
   if (!apiKey) {
     return NextResponse.json(
@@ -53,7 +55,7 @@ export async function POST(request: Request) {
     .map((line, index) => {
       const translation = existingTranslations[index];
       if (!translation) return null;
-      const note = existingNotes[index] ? ` / NOTE: ${existingNotes[index]}` : "";
+      const note = !translationOnly && existingNotes[index] ? ` / NOTE: ${existingNotes[index]}` : "";
       return `${index + 1}. ${line} => ${translation}${note}`;
     })
     .filter(Boolean)
@@ -72,7 +74,7 @@ export async function POST(request: Request) {
           properties: {
             index: { type: "integer" },
             translation: { type: "string" },
-            studyNote: { type: ["string", "null"] },
+            studyNote: translationOnly ? { type: "null" } : { type: ["string", "null"] },
           },
           required: ["index", "translation", "studyNote"],
           additionalProperties: false,
@@ -101,7 +103,7 @@ Rules:
 2. Translate identical repeated English lines identically. Reuse confirmed translations exactly for identical lines and keep recurring hooks and terminology stable.
 3. Write direct, natural Korean that lets a learner map the Korean back to the English. Use context to disambiguate, but do not add information that is absent from the lyric.
 4. Preserve register and intent: slang, contractions, profanity, dialect, deliberate nonstandard grammar, jokes, and wordplay should remain recognizable rather than being sanitized.
-5. studyNote must be null unless an idiom, slang expression, deliberate grammar, wordplay, pronunciation-linked contraction, or cultural reference materially helps English study. When needed, write one compact Korean sentence.
+5. ${translationOnly ? "studyNote must always be null. Return only natural Korean translations; do not add idiom explanations, vocabulary definitions, or learning notes." : "studyNote must be null unless an idiom, slang expression, deliberate grammar, wordplay, pronunciation-linked contraction, or cultural reference materially helps English study. When needed, write one compact Korean sentence."}
 6. Do not quote the full English line inside translation or studyNote. Do not add general commentary.
 7. Every result must use the original absolute 1-based lyric index supplied by the user.`,
       user: `Song: ${title ?? "Unknown"} — ${artist ?? "Unknown"}
@@ -134,12 +136,12 @@ Translate ONLY lines ${startIndex + 1} through ${endIndex}. Return exactly ${bat
       );
     }
 
-    const notes = rawNotes.map((note) => (typeof note === "string" && note.trim() ? note.trim() : null));
+    const notes = rawNotes.map((note) => (!translationOnly && typeof note === "string" && note.trim() ? note.trim() : null));
     const canonical = new Map<string, { translation: string; note: string | null }>();
 
     lyrics.forEach((line, index) => {
       const translation = existingTranslations[index];
-      if (translation) canonical.set(normalizeLine(line), { translation, note: existingNotes[index] ?? null });
+      if (translation) canonical.set(normalizeLine(line), { translation, note: translationOnly ? null : existingNotes[index] ?? null });
     });
 
     const translations = rawTranslations.map((translation, batchIndex) => {
