@@ -1,23 +1,28 @@
-# Popover Desktop (Windows)
+# Popover Desktop 2.0 (Windows)
 
-전용 다운로드 프로그램. 웹 학습 화면과 별개로 실행합니다.
+웹 학습 화면과 별도로 실행하는 MP3·영한 LRC 다운로드 프로그램입니다.
 
-- YouTube URL → 기존 Popover API로 영상 정보 조회 → Genie 동기 가사 조회
-- 기존 AI 문장 정리, 8구절 단위 전체 문맥 번역, GPT-6 Astra 기본값
-- MP3 + LRC 또는 LRC 단독 저장; 로컬 yt-dlp/FFmpeg/ffprobe 사용
-- 권한을 가진 음원에만 MP3 추출을 사용하세요.
-- 두 줄 LRC와 한 줄 호환 LRC, 구절 선택 및 재생 위치 기준 전체 싱크 보정.
-- API 키는 디스크에 저장하지 않고 기존 Popover API에 HTTPS로 전달합니다. API 요청은 인터넷 연결을 사용합니다.
-- Genie 음원이 영상과 다른 편집본이면 추가 수동 싱크 조정이 필요할 수 있습니다.
+1. YouTube 영상 정보 및 Genie 싱크 가사를 확인합니다. AI를 사용하지 않습니다.
+2. 로컬 yt-dlp로 MP3를 준비하거나 이미 보유한 MP3를 선택합니다. FFprobe로 음원 형식을 검사하고 FFmpeg로 디코딩 검증합니다. 실패하면 가사 매칭은 유지하고 음원만 재시도합니다.
+3. MP3를 재생하며 가사 싱크를 확인합니다. 선택된 구절 이후 시간 조정, 전체 +/- 0.25초 조정, 초기화가 가능합니다.
+4. 싱크가 확정된 후 GPT-5.6 Terra만 사용하여 기존 전체 문맥 기반 배치 번역을 수행합니다. AI 문장 재구성, 숙어/학습 노트 생성은 하지 않습니다. 번역이 중간에 실패하면 기존 완료 구간을 재사용합니다.
+5. 동일 파일명의 MP3 + LRC 또는 LRC 단독을 저장합니다. 두 줄 및 한 줄 호환 모드를 제공합니다.
+
+다운로드 권한이 있는 영상만 추출하세요. FFmpeg와 ffprobe, yt-dlp가 PATH에 필요합니다. 이미 보유한 MP3를 사용하면 yt-dlp가 필요하지 않습니다. API 키는 저장하지 않으며 기존 Popover API에 HTTPS로 전달됩니다. 인터넷 연결이 필요합니다.
 
 ## 실행
-Windows에서 Python 3.10+ 및 Tkinter가 있으면 `python desktop/Popover_Desktop.pyw`로 실행할 수 있습니다.
-MP3 다운로드는 PATH에 yt-dlp, FFmpeg, ffprobe가 필요합니다. LRC만 저장하는 경우에는 필요하지 않습니다.
+
+Python 3.10 이상, Tkinter가 있는 Windows에서:
+
+```powershell
+python desktop/Popover_Desktop.pyw
+```
 
 ## EXE 빌드
+
 ```powershell
 python -m pip install pyinstaller
 python -m PyInstaller --onefile --windowed --name PopoverDesktop desktop/Popover_Desktop.pyw
 ```
 
-실행 파일은 dist/PopoverDesktop.exe에 생성됩니다. 별도의 코드 서명은 포함하지 않습니다.
+별도 코드 서명은 포함하지 않습니다.
