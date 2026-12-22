@@ -33,7 +33,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { formatTime, normalizeAnswer, parseLrc } from "@/lib/lrc";
-import { makeBilingualLrc, makeStudyZip, offlineFilename, type LrcLayout } from "@/lib/offline-export";
 import { mergeLyricLines, type LyricMergeSuggestion } from "@/lib/lyric-merge";
 import { defaultState, loadState, saveState } from "@/lib/storage";
 import type { LineProgress, PersistedState, Song, StudyMode } from "@/lib/types";
@@ -127,7 +126,6 @@ export function PopoverAppV2() {
   const [addOpen, setAddOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [translationOpen, setTranslationOpen] = useState(false);
-  const [downloadOpen, setDownloadOpen] = useState(false);
   const [mergingLyrics, setMergingLyrics] = useState(false);
   const [translating, setTranslating] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -624,8 +622,6 @@ export function PopoverAppV2() {
           {song ? <>
             <div className="simple-player-head">
               <div><h1>{song.title}</h1><p>{song.artist}</p></div>
-              <div className="flex items-center gap-2">
-              {mode === "listen" ? <button type="button" className="simple-icon-text" title="오프라인 학습 파일 다운로드" onClick={() => setDownloadOpen(true)}><Download size={16} /> 다운로드</button> : null}
               <details className="simple-song-menu">
                 <summary aria-label="곡 메뉴"><MoreHorizontal size={20} /></summary>
                 <div>
@@ -634,7 +630,6 @@ export function PopoverAppV2() {
                   {song.videoId ? <a href={`https://youtu.be/${song.videoId}`} target="_blank" rel="noreferrer"><ExternalLink size={15} /> YouTube 열기</a> : null}
                 </div>
               </details>
-              </div>
             </div>
 
             <div className="simple-video-stage">
@@ -792,7 +787,6 @@ export function PopoverAppV2() {
       </div>
 
       {addOpen ? <AddSongDialogV2 onClose={() => setAddOpen(false)} onAdd={addSong} songCount={app.songs.length} maxSongs={app.settings.maxSongs} /> : null}
-      {downloadOpen && mode === "listen" && song ? <OfflineDownloadDialog key={song.id} song={song} onClose={() => setDownloadOpen(false)} /> : null}
       {settingsOpen ? <SettingsDialogV2 app={app} onChange={setApp} onClose={() => setSettingsOpen(false)} /> : null}
       {translationOpen && song ? <TranslationImportDialogV2 song={song} onClose={() => setTranslationOpen(false)} onApply={(translated) => {
         updateSong(song.id, (value) => ({ ...value, lyrics: value.lyrics.map((line, index) => ({ ...line, korean: translated[index].korean, note: translated[index].note })) }));
@@ -802,83 +796,6 @@ export function PopoverAppV2() {
       {toast ? <div className={`simple-toast ${toast.tone ?? "normal"}`}>{toast.tone === "success" ? <CircleCheck size={16} /> : toast.tone === "error" ? <AlertCircle size={16} /> : null}{toast.message}</div> : null}
     </main>
   );
-}
-
-
-function saveOfflineFile(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
-function OfflineDownloadDialog({ song, onClose }: { song: Song; onClose: () => void }) {
-  const [layout, setLayout] = useState<LrcLayout>("bilingual");
-  const [mp3, setMp3] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const stem = offlineFilename(song.title, song.artist);
-  const studyLines = song.lyrics.filter((line) => !isNonStudyLine(line.english) && Number.isFinite(line.start));
-  const untranslated = studyLines.filter((line) => !line.korean?.trim()).length;
-  const makeLrc = () => makeBilingualLrc(song, layout, (english) => !isNonStudyLine(english));
-  const downloadLrc = () => saveOfflineFile(new Blob([makeLrc()], { type: "text/plain;charset=utf-8" }), stem + ".lrc");
-  const downloadZip = async () => {
-    if (!mp3 || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      saveOfflineFile(await makeStudyZip(stem, mp3, makeLrc()), stem + ".zip");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "ZIP 파일을 만들지 못했습니다.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (!busy && event.currentTarget === event.target) onClose(); }}>
-    <div className="simple-dialog simple-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="offline-download-title">
-      <div className="simple-dialog-head">
-        <div><h2 id="offline-download-title">오프라인 학습 다운로드</h2><p>{song.artist} · {song.title}</p></div>
-        <button type="button" aria-label="닫기" onClick={onClose} disabled={busy}><X size={19} /></button>
-      </div>
-      <div className="simple-settings-body">
-        <label className="simple-setting">
-          <span><b>LRC 가사 형식</b><small>현재 곡의 가사 싱크 보정값을 함께 반영합니다.</small></span>
-          <select value={layout} onChange={(event) => setLayout(event.target.value as LrcLayout)} disabled={busy}>
-            <option value="bilingual">영어 / 한글 두 줄</option>
-            <option value="inline">한 줄에 함께 (호환 모드)</option>
-          </select>
-        </label>
-        <div className="simple-data-box">
-          <div><b>싱크 가사 (.lrc)</b><small>{studyLines.length}개 구절 · UTF-8{untranslated ? " · 번역 없음 " + untranslated + "개" : ""}</small></div>
-          <div><button type="button" onClick={downloadLrc} disabled={busy || !studyLines.length}><Download size={15} /> LRC 받기</button></div>
-        </div>
-        <div className="simple-data-box" style={{ alignItems: "flex-start", flexDirection: "column" }}>
-          <div><b>MP3 + LRC (.zip)</b><small>보유한 MP3를 선택하면 동일한 이름으로 묶어 저장합니다. 파일은 서버에 전송되지 않습니다.</small></div>
-          <label className="flex flex-wrap items-center gap-2">
-            <span className="text-sm">MP3 선택</span>
-            <input type="file" accept=".mp3,audio/mpeg" disabled={busy} onChange={(event) => {
-              const file = event.target.files?.[0] ?? null;
-              setError("");
-              if (file && (!/\.mp3$/i.test(file.name) || file.size === 0 || file.size > 100 * 1024 * 1024)) {
-                setError("100MB 이하의 유효한 MP3 파일을 선택해주세요.");
-                setMp3(null);
-                event.currentTarget.value = "";
-              } else setMp3(file);
-            }} />
-          </label>
-          <div><button type="button" onClick={downloadZip} disabled={!mp3 || busy || !studyLines.length}>{busy ? <Loader2 size={15} className="spin" /> : <Download size={15} />} {busy ? "파일 만드는 중…" : "MP3 + LRC ZIP 받기"}</button></div>
-        </div>
-        <p className="text-xs leading-relaxed mt-3" style={{ color: "var(--media-muted)" }}>YouTube에서 MP3를 직접 추출하지 않습니다. 영상과 같은 버전의 음원을 선택하고 ZIP을 푼 뒤, 두 파일을 휴대폰의 같은 폴더에 넣으세요. 재생 앱에서 두 줄이 겹치거나 누락되면 한 줄 호환 모드를 사용하세요.</p>
-      </div>
-      {error ? <div className="simple-form-error" role="alert"><AlertCircle size={16} /> {error}</div> : null}
-      <div className="simple-dialog-footer"><button type="button" className="simple-secondary" onClick={onClose} disabled={busy}>닫기</button></div>
-    </div>
-  </div>;
 }
 
 function AddSongDialogV2({ onClose, onAdd, songCount, maxSongs }: {
