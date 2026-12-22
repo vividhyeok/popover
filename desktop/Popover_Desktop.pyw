@@ -373,6 +373,9 @@ class App(tk.Tk):
         elif stage==2:self.screen_save()
         else:self.screen_done()
     def screen_prepare(self):
+        bottom=tk.Frame(self.body,bg=BG);bottom.pack(side="bottom",fill="x",pady=(10,0))
+        self.primary=self.button(bottom,"가사 매칭 → MP3 준비",self.start_prepare,True)
+        self.primary.pack(side="right",ipadx=10)
         self.heading(self.body,"음원과 싱크 가사를 준비하세요","Genie 가사를 먼저 확인합니다. MP3가 정상 준비될 때까지 AI 번역은 실행하지 않습니다.")
         self.label(self.body,"YouTube 주소",font=("Malgun Gothic",11,"bold")).pack(anchor="w")
         entry=self.entry(self.body,self.url);entry.pack(fill="x",ipady=12,pady=(6,13));entry.focus_set()
@@ -383,11 +386,9 @@ class App(tk.Tk):
         self.local_label.pack(side="left",padx=10)
         self.button(self.body,"가사 검색 옵션 ▾",self.toggle_advanced).pack(anchor="w",pady=(5,0))
         self.advanced_frame=tk.Frame(self.body,bg=BG)
+        self.match_status=self.label(self.body,textvariable=self.match_label,fg=FG,font=("Malgun Gothic",10),wraplength=700,justify="left")
+        self.match_status.pack(anchor="w",pady=(12,4))
         if self.advanced:self.render_advanced()
-        self.label(self.body,textvariable=self.match_label,fg=FG,font=("Malgun Gothic",10),wraplength=700,justify="left").pack(anchor="w",pady=(12,4))
-        bottom=tk.Frame(self.body,bg=BG);bottom.pack(side="bottom",fill="x",pady=(10,0))
-        self.primary=self.button(bottom,"가사 매칭 → MP3 준비",self.start_prepare,True)
-        self.primary.pack(side="right",ipadx=10)
     def toggle_advanced(self):
         self.advanced=not self.advanced
         if self.advanced:self.render_advanced()
@@ -395,7 +396,7 @@ class App(tk.Tk):
             self.advanced_frame.pack_forget()
             for x in self.advanced_frame.winfo_children():x.destroy()
     def render_advanced(self):
-        self.advanced_frame.pack(fill="x",pady=8)
+        self.advanced_frame.pack(fill="x",pady=8,before=self.match_status)
         for x in self.advanced_frame.winfo_children():x.destroy()
         self.label(self.advanced_frame,"Genie 검색어 직접 지정 (선택)",fg=MUTED).pack(anchor="w")
         self.entry(self.advanced_frame,self.query).pack(fill="x",ipady=5,pady=4)
@@ -439,6 +440,9 @@ class App(tk.Tk):
             except Exception as exc:self.events.put(("error",str(exc)))
         threading.Thread(target=work,daemon=True).start()
     def screen_sync(self):
+        bottom=tk.Frame(self.body,bg=BG);bottom.pack(side="bottom",fill="x",pady=(2,0))
+        self.button(bottom,"← 다른 곡 준비",self.back_prepare).pack(side="left")
+        self.primary=self.button(bottom,"싱크 확인 완료 → 번역",self.to_save,True);self.primary.pack(side="right")
         song=self.song
         self.heading(self.body,"가사 싱크를 확인하세요",f"{song['artist']} · {song['title']}   |   Genie {len(song['lines'])}개 구절 · MP3 검증 완료")
         player_box=tk.Frame(self.body,bg=PANEL,padx=14,pady=10);player_box.pack(fill="x",pady=(0,8))
@@ -448,23 +452,21 @@ class App(tk.Tk):
         self.timeline=tk.Scale(player_box,from_=0,to=max(1,song["duration"]),resolution=.1,orient="horizontal",
             variable=self.seek_var,showvalue=False,bg=PANEL,fg=FG,highlightthickness=0,troughcolor=LINE,activebackground=ACCENT,sliderrelief="flat",sliderlength=18)
         self.timeline.pack(fill="x",pady=(5,0));self.timeline.bind("<ButtonPress-1>",lambda e:setattr(self,"dragging",True));self.timeline.bind("<ButtonRelease-1>",self.seek_release)
-        box=tk.Frame(self.body,bg=PANEL);box.pack(fill="both",expand=True,pady=(0,8));box.columnconfigure(0,weight=1);box.rowconfigure(0,weight=1)
+        box=tk.Frame(self.body,bg=PANEL);box.columnconfigure(0,weight=1);box.rowconfigure(0,weight=1)
         self.listbox=tk.Listbox(box,bg=PANEL,fg=FG,selectbackground="#415729",selectforeground=FG,
             font=("Malgun Gothic",11),relief="flat",highlightthickness=0,exportselection=False,height=9,activestyle="none")
         self.listbox.grid(row=0,column=0,sticky="nsew",padx=(8,0),pady=7)
         scroll=ttk.Scrollbar(box,orient="vertical",command=self.listbox.yview);scroll.grid(row=0,column=1,sticky="ns");self.listbox.configure(yscrollcommand=scroll.set)
         self.listbox.bind("<Double-Button-1>",lambda e:self.seek_selected())
         self.refresh_list()
-        actions=tk.Frame(self.body,bg=BG);actions.pack(fill="x")
+        actions=tk.Frame(self.body,bg=BG);actions.pack(side="bottom",fill="x")
         self.button(actions,"구절로 이동",self.seek_selected).pack(side="left")
         self.button(actions,"선택 구절부터 현재 시간에 맞춤",self.align,True).pack(side="left",padx=6)
         self.button(actions,"전체 −0.25초",lambda:self.nudge(-.25)).pack(side="left",padx=(7,2))
         self.button(actions,"+0.25초",lambda:self.nudge(.25)).pack(side="left")
         self.button(actions,"초기화",self.reset_sync).pack(side="right")
-        self.label(self.body,"가사가 먼저 나오거나 늦으면 전체 시간을 조정하거나, 구절을 선택해 현재 재생 위치에 맞추세요.",fg=MUTED,wraplength=750,justify="left").pack(anchor="w",pady=7)
-        bottom=tk.Frame(self.body,bg=BG);bottom.pack(fill="x",pady=(2,0))
-        self.button(bottom,"← 다른 곡 준비",self.back_prepare).pack(side="left")
-        self.primary=self.button(bottom,"싱크 확인 완료 → 번역",self.to_save,True);self.primary.pack(side="right")
+        self.label(self.body,"가사가 먼저 나오거나 늦으면 전체 시간을 조정하거나, 구절을 선택해 현재 재생 위치에 맞추세요.",fg=MUTED,wraplength=750,justify="left").pack(side="bottom",anchor="w",pady=7)
+        box.pack(fill="both",expand=True,pady=(0,8))
     def refresh_list(self,index=None):
         if index is None:
             selected=self.listbox.curselection();index=selected[0] if selected else 0
@@ -507,6 +509,9 @@ class App(tk.Tk):
         except Exception:pass
         self.show(2);self.status.set("싱크가 확정됐습니다. 번역 및 저장을 실행하세요.")
     def screen_save(self):
+        bottom=tk.Frame(self.body,bg=BG);bottom.pack(side="bottom",fill="x",pady=(12,0))
+        self.button(bottom,"← 싱크 다시 확인",self.back_sync).pack(side="left")
+        self.primary=self.button(bottom,"Terra 번역 후 저장",self.start_save,True);self.primary.pack(side="right",ipadx=12)
         self.heading(self.body,"번역하고 저장하세요",f"{self.song['artist']} · {self.song['title']}  |  MP3 검증·싱크 확인 완료")
         badge=tk.Frame(self.body,bg=PANEL,padx=14,pady=12);badge.pack(fill="x",pady=(0,18))
         self.label(badge,"GPT-5.6 Terra",bg=PANEL,fg=ACCENT,font=("Segoe UI",14,"bold")).pack(side="left")
@@ -523,9 +528,6 @@ class App(tk.Tk):
             tk.Radiobutton(row,text=text,variable=self.output_mode,value=value,bg=BG,fg=FG,selectcolor=PANEL,
                 activebackground=BG,activeforeground=FG,font=("Malgun Gothic",11)).pack(side="left",padx=(0,14))
         self.check(self.body,"한 줄 호환 모드 (두 줄 가사가 누락되는 플레이어용)",self.inline).pack(anchor="w")
-        bottom=tk.Frame(self.body,bg=BG);bottom.pack(side="bottom",fill="x",pady=(12,0))
-        self.button(bottom,"← 싱크 다시 확인",self.back_sync).pack(side="left")
-        self.primary=self.button(bottom,"Terra 번역 후 저장",self.start_save,True);self.primary.pack(side="right",ipadx=12)
     def back_sync(self):
         if not self.busy:self.show(1)
     def start_save(self):
@@ -564,10 +566,10 @@ class App(tk.Tk):
                     self.match_label.set(f"Genie 매칭 완료: {self.song['artist']} · {self.song['title']} ({len(self.song['lines'])}개 구절)")
                 elif kind=="prepared":
                     self.finish();self.song=value;self.song["original"]=[dict(x) for x in value["lines"]]
+                    preview_error=None
                     try:self.player.open(value["audio"])
-                    except Exception as exc:
-                        self.status.set("MP3 검증 완료, 미리 듣기 오류: "+str(exc))
-                    self.show(1);self.status.set("MP3 검증 완료. 가사 싱크를 확인해주세요.")
+                    except Exception as exc:preview_error=str(exc)
+                    self.show(1);self.status.set("MP3 검증 완료. 가사 싱크를 확인해주세요." if not preview_error else "MP3 검증 완료, 미리 듣기 오류: "+preview_error)
                 elif kind=="saved":
                     self.finish();self.result=value;self.player.close();self.show(3);self.status.set("저장이 완료되었습니다.")
                 elif kind=="error":
