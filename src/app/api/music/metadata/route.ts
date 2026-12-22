@@ -6,7 +6,6 @@ type MetadataRequest = {
   title?: string;
   channel?: string;
   apiKey?: string;
-  model?: string;
 };
 
 type MetadataOutput = {
@@ -52,7 +51,7 @@ export async function POST(request: Request) {
   try {
     const result = await requestStructuredOpenAI<MetadataOutput>({
       apiKey,
-      model: body.model ?? "gpt-5.6-luna",
+      model: "gpt-5.6-luna",
       schemaName: "popover_music_metadata",
       schema,
       reasoningEffort: "low",
