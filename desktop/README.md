@@ -15,13 +15,14 @@
 Python 3.10 이상, Tkinter가 있는 Windows에서:
 
 ```powershell
+python -m pip install pygame-ce
 python desktop/Popover_Desktop.pyw
 ```
 
 ## EXE 빌드
 
 ```powershell
-python -m pip install pyinstaller
+python -m pip install pyinstaller pygame-ce
 python -m PyInstaller --onefile --windowed --name PopoverDesktop desktop/Popover_Desktop.pyw
 ```
 
