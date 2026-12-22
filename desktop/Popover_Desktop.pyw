@@ -281,37 +281,46 @@ def shift_from(lines,index,target):
     return updated
 
 class Player:
+    """SDL mixer preview; seeking and position are tracked in audio milliseconds."""
     def __init__(self):
-        self.opened=False
-        self.dll=ctypes.windll.winmm if os.name=="nt" else None
-    def cmd(self, text):
-        if not self.dll:
-            raise RuntimeError("오디오 미리 듣기는 Windows에서 지원됩니다.")
-        buf=ctypes.create_unicode_buffer(256)
-        code=self.dll.mciSendStringW(text,buf,len(buf),None)
-        if code:
-            raise RuntimeError("MP3 미리 듣기를 사용할 수 없습니다.")
-        return buf.value
-    def open(self,path):
+        self.opened=False;self.playing=False;self.base=0;self.duration=0;self.path=None;self.mixer=None
+    def open(self,path,duration):
         self.close()
-        self.cmd(f'open "{path}" type mpegvideo alias popover_audio')
-        self.opened=True; self.cmd("set popover_audio time format milliseconds")
+        os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT","1")
+        import pygame.mixer as mixer
+        if not mixer.get_init():mixer.init()
+        mixer.music.load(str(path))
+        self.mixer=mixer;self.path=path;self.duration=round(duration*1000);self.opened=True
     def close(self):
-        if self.opened:
-            try: self.cmd("close popover_audio")
-            except Exception: pass
-        self.opened=False
-    def position(self):
-        return int(self.cmd("status popover_audio position"))
+        if self.mixer:
+            try:self.mixer.music.stop();self.mixer.music.unload()
+            except Exception:pass
+        self.opened=False;self.playing=False;self.base=0
     def length(self):
-        return int(self.cmd("status popover_audio length"))
+        return self.duration
+    def position(self):
+        if not self.opened:raise RuntimeError("미리 듣기가 준비되지 않았습니다.")
+        if self.playing:
+            elapsed=self.mixer.music.get_pos()
+            if elapsed<0:
+                self.playing=False;self.base=self.duration
+            return min(self.duration,self.base+max(0,elapsed))
+        return self.base
+    def pause(self):
+        if self.playing:
+            self.base=self.position();self.mixer.music.stop();self.playing=False
     def toggle(self):
-        if self.cmd("status popover_audio mode")=="playing": self.cmd("pause popover_audio")
-        else: self.cmd("play popover_audio")
+        if not self.opened:raise RuntimeError("미리 듣기가 준비되지 않았습니다.")
+        if self.playing:self.pause()
+        else:
+            if self.base>=self.duration:self.base=0
+            self.mixer.music.play(start=self.base/1000);self.playing=True
     def seek(self,ms):
-        playing=self.cmd("status popover_audio mode")=="playing"
-        self.cmd(f"seek popover_audio to {max(0,min(ms,self.length()))}")
-        if playing: self.cmd("play popover_audio")
+        if not self.opened:raise RuntimeError("미리 듣기가 준비되지 않았습니다.")
+        playing=self.playing
+        if playing:self.mixer.music.stop()
+        self.base=max(0,min(ms,self.duration));self.playing=False
+        if playing and self.base<self.duration:self.toggle()
 
 BG="#101114";PANEL="#1b1d22";FG="#f4f4f5";MUTED="#a9adb7";ACCENT="#c2f45d";LINE="#30333c"
 class App(tk.Tk):
@@ -504,8 +513,7 @@ class App(tk.Tk):
         self.player.close();self.song=None;self.matched_options=None;self.match_label.set("");self.show(0);self.status.set("새 곡을 준비하세요.")
     def to_save(self):
         try:
-            if self.player.opened and self.player.cmd("status popover_audio mode")=="playing":
-                self.player.cmd("pause popover_audio")
+            if self.player.opened:self.player.pause()
         except Exception:pass
         self.show(2);self.status.set("싱크가 확정됐습니다. 번역 및 저장을 실행하세요.")
     def screen_save(self):
@@ -567,7 +575,7 @@ class App(tk.Tk):
                 elif kind=="prepared":
                     self.finish();self.song=value;self.song["original"]=[dict(x) for x in value["lines"]]
                     preview_error=None
-                    try:self.player.open(value["audio"])
+                    try:self.player.open(value["audio"],value["duration"])
                     except Exception as exc:preview_error=str(exc)
                     self.show(1);self.status.set("MP3 검증 완료. 가사 싱크를 확인해주세요." if not preview_error else "MP3 검증 완료, 미리 듣기 오류: "+preview_error)
                 elif kind=="saved":
