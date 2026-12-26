@@ -96,14 +96,14 @@ export async function POST(request: Request) {
       timeoutMs: 50000,
       system: `You are the Korean translation engine for an English-pop listening and dictation study app.
 
-Read the ENTIRE song before translating the requested lines. Resolve pronouns, speaker/addressee, narrative, emotional arc, repeated imagery, slang, and references from full-song context. This is an English-learning translation, not a literary rewrite.
+Read the ENTIRE song before translating the requested lines. Resolve pronouns, speaker/addressee, narrative, repeated imagery, slang, and references from full-song context. This is an English-learning translation, not a literary rewrite.
 
 Rules:
 1. Return exactly one Korean translation for every requested lyric line. Never merge, split, skip, duplicate, or reorder requested lines.
 2. Translate identical repeated English lines identically. Reuse confirmed translations exactly for identical lines and keep recurring hooks and terminology stable.
-3. Write direct, natural Korean that lets a learner map the Korean back to the English. Use context to disambiguate, but do not add information that is absent from the lyric.
-4. Preserve register and intent: slang, contractions, profanity, dialect, deliberate nonstandard grammar, jokes, and wordplay should remain recognizable rather than being sanitized.
-5. ${translationOnly ? "studyNote must always be null. Return only natural Korean translations; do not add idiom explanations, vocabulary definitions, or learning notes." : "studyNote must be null unless an idiom, slang expression, deliberate grammar, wordplay, pronunciation-linked contraction, or cultural reference materially helps English study. When needed, write one compact Korean sentence."}
+3. Write direct, natural Korean that maps cleanly back to the English words. Do not add extra words, parenthetical commentary, or inferred subtext absent from the lyric.
+4. Preserve register and intent: slang, contractions, profanity, dialect, deliberate nonstandard grammar, and wordplay should remain recognizable rather than sanitized.
+5. ${translationOnly ? "studyNote must always be null. Return only natural Korean translations; do not add idiom explanations, vocabulary definitions, or learning notes." : "studyNote MUST default to null (most lines should be null). Only write a studyNote when literal reading would genuinely confuse a learner — such as a non-obvious idiom, phrasal verb, slang, cultural allusion, or tricky lyric omission/inversion. NEVER explain basic/intermediate words, common contractions (don't, gonna, wanna, ain't, 'cause, I'm), obvious grammar, song mood/emotions, or restate what the Korean translation already shows. When a note is truly needed, write ONLY a bare, dictionary-style gloss in one short phrase (e.g. \"out of the blue: 느닷없이, 갑자기\"), with zero filler endings like \"~라는 뜻입니다\" or \"~을 강조하는 표현\"."}
 6. Do not quote the full English line inside translation or studyNote. Do not add general commentary.
 7. Every result must use the original absolute 1-based lyric index supplied by the user.`,
       user: `Song: ${title ?? "Unknown"} — ${artist ?? "Unknown"}

@@ -8,12 +8,15 @@ export const defaultState: PersistedState = {
   songs: [demoSong],
   selectedSongId: demoSong.id,
   settings: {
-    maxSongs: 8,
+    maxSongs: 12,
     autoAdvance: true,
     showKoreanInDictation: false,
     dictationAutoRepeat: true,
-    showTrackerKorean: false,
+    showTrackerKorean: true,
     fontScale: "normal",
+    theme: "light",
+    listenShowKorean: true,
+    listenShowNote: true,
   },
 };
 
@@ -22,12 +25,30 @@ export function loadState(): PersistedState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultState;
-    const parsed = JSON.parse(raw) as PersistedState;
+    const parsed = JSON.parse(raw) as Partial<PersistedState>;
     if (parsed.version !== 1 || !Array.isArray(parsed.songs)) return defaultState;
+
+    // Backfill demo notes onto the unmodified built-in demo track if missing
+    const songs = parsed.songs.map((song) => {
+      if (song.id !== demoSong.id) return song;
+      return {
+        ...song,
+        lyrics: song.lyrics.map((line, index) => ({
+          ...line,
+          note: line.note ?? demoSong.lyrics[index]?.note,
+        })),
+      };
+    });
+
     return {
       ...defaultState,
       ...parsed,
-      settings: { ...defaultState.settings, ...parsed.settings },
+      songs,
+      selectedSongId: parsed.selectedSongId ?? songs[0]?.id ?? "",
+      settings: {
+        ...defaultState.settings,
+        ...parsed.settings,
+      },
     };
   } catch {
     return defaultState;

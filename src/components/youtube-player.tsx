@@ -3,15 +3,15 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 type YTPlayer = {
-  playVideo: () => void;
-  pauseVideo: () => void;
-  seekTo: (seconds: number, allowSeekAhead: boolean) => void;
-  getCurrentTime: () => number;
-  getDuration: () => number;
-  getPlayerState: () => number;
-  setPlaybackRate: (rate: number) => void;
-  loadVideoById: (videoId: string) => void;
-  destroy: () => void;
+  playVideo?: () => void;
+  pauseVideo?: () => void;
+  seekTo?: (seconds: number, allowSeekAhead: boolean) => void;
+  getCurrentTime?: () => number;
+  getDuration?: () => number;
+  getPlayerState?: () => number;
+  setPlaybackRate?: (rate: number) => void;
+  loadVideoById?: (videoId: string) => void;
+  destroy?: () => void;
 };
 
 type YTNamespace = {
@@ -47,6 +47,7 @@ export type YouTubePlayerHandle = {
 type Props = {
   videoId: string;
   initialTime?: number;
+  playbackRate?: number;
   onTime: (current: number, duration: number) => void;
   onPlayingChange: (playing: boolean) => void;
   onReadyChange: (ready: boolean) => void;
@@ -60,7 +61,9 @@ function loadYouTubeApi() {
   if (loader) return loader;
 
   loader = new Promise<YTNamespace>((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>('script[src="https://www.youtube.com/iframe_api"]');
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://www.youtube.com/iframe_api"]',
+    );
     if (!existing) {
       const script = document.createElement("script");
       script.src = "https://www.youtube.com/iframe_api";
@@ -85,18 +88,21 @@ function loadYouTubeApi() {
 }
 
 export const YouTubePlayer = forwardRef<YouTubePlayerHandle, Props>(function YouTubePlayer(
-  { videoId, initialTime = 0, onTime, onPlayingChange, onReadyChange },
+  { videoId, initialTime = 0, playbackRate = 1, onTime, onPlayingChange, onReadyChange },
   ref,
 ) {
   const mountRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayer | null>(null);
+  const readyRef = useRef(false);
   const initialTimeRef = useRef(initialTime);
+  const rateRef = useRef(playbackRate);
   const onTimeRef = useRef(onTime);
   const onPlayingChangeRef = useRef(onPlayingChange);
   const onReadyChangeRef = useRef(onReadyChange);
   const [error, setError] = useState("");
 
   initialTimeRef.current = initialTime;
+  rateRef.current = playbackRate;
 
   useEffect(() => {
     onTimeRef.current = onTime;
@@ -105,22 +111,37 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, Props>(function You
   }, [onTime, onPlayingChange, onReadyChange]);
 
   useImperativeHandle(ref, () => ({
-    play: () => playerRef.current?.playVideo(),
-    pause: () => playerRef.current?.pauseVideo(),
+    play: () => {
+      if (readyRef.current) playerRef.current?.playVideo?.();
+    },
+    pause: () => {
+      if (readyRef.current) playerRef.current?.pauseVideo?.();
+    },
     toggle: () => {
       const player = playerRef.current;
-      if (!player) return;
-      if (player.getPlayerState() === 1) player.pauseVideo();
-      else player.playVideo();
+      if (!readyRef.current || !player || typeof player.getPlayerState !== "function") return;
+      if (player.getPlayerState() === 1) player.pauseVideo?.();
+      else player.playVideo?.();
     },
-    seekTo: (seconds) => playerRef.current?.seekTo(Math.max(0, seconds), true),
-    setRate: (rate) => playerRef.current?.setPlaybackRate(rate),
-    getCurrentTime: () => playerRef.current?.getCurrentTime() ?? 0,
-    getDuration: () => playerRef.current?.getDuration() ?? 0,
+    seekTo: (seconds) => {
+      if (readyRef.current) playerRef.current?.seekTo?.(Math.max(0, seconds), true);
+    },
+    setRate: (rate) => {
+      if (readyRef.current) playerRef.current?.setPlaybackRate?.(rate);
+    },
+    getCurrentTime: () =>
+      readyRef.current && typeof playerRef.current?.getCurrentTime === "function"
+        ? playerRef.current.getCurrentTime()
+        : 0,
+    getDuration: () =>
+      readyRef.current && typeof playerRef.current?.getDuration === "function"
+        ? playerRef.current.getDuration()
+        : 0,
   }));
 
   useEffect(() => {
     let cancelled = false;
+    readyRef.current = false;
     onReadyChangeRef.current(false);
     setError("");
 
@@ -140,10 +161,19 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, Props>(function You
           },
           events: {
             onReady: (event) => {
-              if (initialTimeRef.current > 0.5) event.target.seekTo(initialTimeRef.current, true);
+              if (cancelled) return;
+              readyRef.current = true;
+              if (initialTimeRef.current > 0.5) {
+                event.target.seekTo?.(initialTimeRef.current, true);
+              }
+              if (rateRef.current !== 1) {
+                event.target.setPlaybackRate?.(rateRef.current);
+              }
               onReadyChangeRef.current(true);
             },
-            onStateChange: (event) => onPlayingChangeRef.current(event.data === 1),
+            onStateChange: (event) => {
+              if (!cancelled) onPlayingChangeRef.current(event.data === 1);
+            },
           },
         });
       })
@@ -151,7 +181,8 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, Props>(function You
 
     return () => {
       cancelled = true;
-      playerRef.current?.destroy();
+      readyRef.current = false;
+      playerRef.current?.destroy?.();
       playerRef.current = null;
     };
   }, [videoId]);
@@ -159,16 +190,23 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, Props>(function You
   useEffect(() => {
     const timer = window.setInterval(() => {
       const player = playerRef.current;
-      if (!player) return;
+      if (
+        !readyRef.current ||
+        !player ||
+        typeof player.getCurrentTime !== "function" ||
+        typeof player.getDuration !== "function"
+      ) {
+        return;
+      }
       onTimeRef.current(player.getCurrentTime() || 0, player.getDuration() || 0);
     }, 100);
     return () => window.clearInterval(timer);
   }, []);
 
   return (
-    <div className="youtube-frame-wrap">
-      <div ref={mountRef} className="youtube-frame" />
-      {error ? <div className="player-error">{error}</div> : null}
+    <div className="yt-stage-wrap">
+      <div ref={mountRef} className="yt-stage-mount" />
+      {error ? <div className="yt-stage-error">{error}</div> : null}
     </div>
   );
 });

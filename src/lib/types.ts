@@ -34,7 +34,7 @@ export type Song = {
   videoId?: string;
   thumbnail: string;
   duration: number;
-  source: "demo" | "genie" | "manual";
+  source: "demo" | "genie" | "manual" | "shared";
   genieId?: string;
   lyrics: LyricLine[];
   originalLyrics?: LyricLine[];
@@ -50,6 +50,9 @@ export type AppSettings = {
   dictationAutoRepeat: boolean;
   showTrackerKorean: boolean;
   fontScale: "normal" | "large";
+  theme: "light" | "dark";
+  listenShowKorean: boolean;
+  listenShowNote: boolean;
 };
 
 export type PersistedState = {
